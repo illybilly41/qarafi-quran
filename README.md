@@ -9,7 +9,7 @@ Double-click `app/index.html`, or use the hosted copy on GitHub Pages. It needs 
 - **Tap an ayah** to play from it. **Space** plays and pauses, and the **arrow keys** move between ayahs.
 - **Repeat this ayah** (the player button marked 1, **Repeat this ayah** on an ayah, or the **R** key) loops one ayah until you tap it again.
 - **Repeat** (in the player, or **Repeat range…** on an ayah) loops a range of ayahs a set number of times, or until you stop it, then carries on.
-- **Translation only** (in the mushaf view) shows the current mushaf page as the Saheeh International translation, ayah by ayah, with the same highlighting and page turning. **Arabic mushaf** switches back.
+- **Translation only** (in the mushaf view) swaps the tafsir for just the Saheeh International translation of the ayah being recited, and it moves on with the recitation. **Show tafsir** switches back.
 - **Follow the recitation** keeps the tafsir on whichever ayah is being recited. Turn it off to stay on one ayah.
 - **Show the Arabic** puts the original under each translated paragraph of al-Qurtubi and al-Tabari.
 - **Riwayat** compares other riwayat with Hafs, which is what the Sheikh recites. Tick any of the other 19, and every word they read differently gets a dotted underline. Tap the word to see who reads it which way, or open Quran.com's qira'at page for that ayah, which explains it in proper English.

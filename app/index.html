@@ -150,13 +150,9 @@ a.chip { text-decoration: none; }
   border: 1px solid currentColor; border-radius: 4px; outline: 1px solid currentColor; outline-offset: 2px;
 }
 .m-basmala { justify-content: center; font: 5cqi/1 var(--font-quran); color: var(--ink); }
-.mushaf.is-trans { width: min(100%, 720px); padding: 14px clamp(14px, 5%, 32px) 10px; }
-.m-trans { padding: 4px 0; }
-.m-trans .mw { display: block; font: 17px/1.65 var(--font-read); padding: 6px 8px; margin: 0 -8px 4px; direction: ltr; text-align: left; }
-.m-trans .mw.is-selected { box-shadow: inset 3px 0 0 var(--accent); }
-.m-trans .mw.in-repeat { box-shadow: inset 3px 0 0 var(--gold); }
-.m-trans .mt-num { font: 600 12px var(--font-ui); color: var(--gold); margin-right: 6px; font-variant-numeric: tabular-nums; }
-.m-trans .mt-surah { text-align: center; font: 600 16px/1.4 var(--font-read); color: var(--gold); border: 1px solid currentColor; border-radius: 4px; padding: 6px; margin: 10px 0 12px; }
+.trans-only .tabs, .trans-only .tafsir-opts { display: none; }
+.tr-ayah { font: 24px/1.6 var(--font-read); margin: 8px 0 0; max-width: 60ch; }
+.tr-ref { font: 600 13px var(--font-ui); color: var(--gold); letter-spacing: .04em; }
 body:not(.is-mushaf) #trans-btn { display: none; }
 #trans-btn[aria-pressed="true"], #repeat-one[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .ctl .one { position: absolute; font: 700 9px var(--font-ui); }
@@ -170,7 +166,7 @@ body:not(.is-mushaf) #trans-btn { display: none; }
 .riwayat-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 7px 12px; }
 .riwayat-btn .dots { display: inline-flex; }
 .riwayat-btn .dots i { width: 10px; height: 10px; border-radius: 50%; margin-left: -3px; border: 2px solid var(--raised); }
-.is-playing .topbar, .is-playing .legend { display: none; }
+.is-playing .legend { display: none; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 20px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--surface); }
 .legend .key { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
 .legend .key i, .rw-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
@@ -315,7 +311,7 @@ body:not(.is-mushaf) #trans-btn { display: none; }
     <header class="topbar">
       <div class="brand"><b>Qarafi Quran</b><span>Sheikh Abdullah Al-Qarafi · Hafs ʿan ʿĀṣim</span></div>
       <button class="riwayat-btn" id="view-btn" title="Switch between the mushaf page and the ayah list with translation">Ayah list</button>
-      <button class="riwayat-btn" id="trans-btn" aria-pressed="false" title="Show this mushaf page as English translation only">Translation only</button>
+      <button class="riwayat-btn" id="trans-btn" aria-pressed="false" title="Show only the translation of the ayah being recited, instead of the tafsir">Translation only</button>
       <button class="riwayat-btn" id="riwayat-btn" aria-haspopup="dialog"><span class="dots" id="riwayat-dots"></span>Riwayat</button>
       <button class="riwayat-btn" id="random-btn" title="Go to a random ayah anywhere in the Quran">Random ayah</button>
       <label class="field" for="surah">Surah
@@ -417,7 +413,7 @@ const state = {
   follow: store.get("follow", true),
   repeat: null, // { from, to, times, left } while a range is looping
   pendingSeek: null,
-  mushafTrans: store.get("mushafTrans", false), // mushaf view shows the page's English translation only
+  transOnly: store.get("transOnly", false), // mushaf view: side panel shows the ayah's translation instead of tafsir
   view: store.get("view", "mushaf"), // "mushaf" (one Madani page) or "list" (ayahs with translation)
 };
 
@@ -642,7 +638,7 @@ function tick() {
         markAyahs();
         if (i >= 0) {
           scrollToAyah(i, true); // the ayah being recited moves to the top of the list
-          if (state.follow) { state.selected = i; store.set("ayah", i); markAyahs(); showTafsirSoon(); }
+          if (state.follow || transMode()) { state.selected = i; store.set("ayah", i); markAyahs(); showTafsirSoon(); }
         }
       }
     }
@@ -682,8 +678,8 @@ audio.addEventListener("pause", () => {
   tick();
 });
 
-// While playing, the top bar and riwayat key get out of the way so the ayah being
-// recited sits at the very top of the screen; they come back on pause.
+// While playing, the riwayat key gets out of the way so the ayah being
+// recited sits near the top; it comes back on pause. The top bar always stays.
 function setPlayingView(on) {
   document.body.classList.toggle("is-playing", on);
   requestAnimationFrame(() => {
@@ -877,6 +873,7 @@ let tafsirTimer = 0;
 
 function showTafsirSoon() {
   clearTimeout(tafsirTimer);
+  if (transMode()) { showTafsir(); return; }
   tafsirTimer = setTimeout(showTafsir, 700);
 }
 
@@ -966,6 +963,20 @@ async function showTafsir() {
   if (document.body.classList.contains("no-tafsir") && !matchMedia("(max-width: 900px)").matches) return;
   const v = state.verses[state.selected];
   if (!v) return;
+  document.body.classList.toggle("trans-only", transMode());
+  if (transMode()) {
+    ++tafsirToken; activeController?.abort();
+    const c = state.chapters.find((x) => x.id === state.surah);
+    document.querySelector(".tafsir-title h2").textContent = "Translation";
+    $("tafsir-ref").textContent = `${c?.name_simple ?? ""} ${v.verse_key}`;
+    $("tafsir-content").innerHTML = `<div class="tr-ref">${v.verse_key}</div>
+      <p class="tr-ayah">${esc(cleanTranslation(v.translations[0].text))}</p>
+      <p class="covers" style="margin-top:20px">Saheeh International</p>`;
+    $("tafsir-body").scrollTop = 0;
+    alignTafsir();
+    return;
+  }
+  document.querySelector(".tafsir-title h2").textContent = "Tafsir";
   const src = state.source;
   const t = TAFSIRS[src];
   const token = ++tafsirToken;
@@ -1291,7 +1302,7 @@ const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَ
 
 function loadPage(p) {
   if (!mushaf.data.has(p)) {
-    const req = getJSON(`${API}/verses/by_page/${p}?words=true&word_fields=code_v1,text_uthmani,line_number&translations=${TRANSLATION_ID}&per_page=50`)
+    const req = getJSON(`${API}/verses/by_page/${p}?words=true&word_fields=code_v1,text_uthmani,line_number&per_page=50`)
       .then((d) => d.verses);
     req.catch(() => mushaf.data.delete(p));
     mushaf.data.set(p, req);
@@ -1341,23 +1352,12 @@ function pageHTML(p, verses, glyphs) {
     }
     n = end;
   }
-  if (state.mushafTrans) {
-    const en = (id) => state.chapters.find((c) => c.id === id);
-    rows.length = 0;
-    rows.push(`<div class="m-trans" lang="en">` + verses.map((v) => {
-      const [s, a] = v.verse_key.split(":").map(Number);
-      const c = en(s);
-      const head = a === 1 && c ? `<div class="mt-surah">${c.name_simple} · ${esc(c.translated_name.name)}</div>` : "";
-      const text = v.translations?.[0] ? esc(cleanTranslation(v.translations[0].text)) : "";
-      return `${head}<p class="mw" data-v="${v.verse_key}"><span class="mt-num">${v.verse_key}</span>${text}</p>`;
-    }).join("") + `</div>`);
-  }
   const names = [...new Set(verses.map((v) => surahOf(v.verse_key)))].map(chapterName).join(" · ");
   const juz = verses[0]?.juz_number;
   const options = Array.from({ length: 604 }, (_, i) => `<option value="${i + 1}"${i + 1 === p ? " selected" : ""}>${i + 1}</option>`).join("");
   return `
     <div class="mushaf-wrap">
-      <div class="mushaf${state.mushafTrans ? " is-trans" : ""}" lang="ar">
+      <div class="mushaf" lang="ar">
         <div class="m-head"><span>${names}</span><span>الجزء ${arNum(juz)}</span></div>
         ${rows.join("")}
         <div class="m-foot">${arNum(p)}</div>
@@ -1367,7 +1367,7 @@ function pageHTML(p, verses, glyphs) {
         <label class="field">Page <select id="m-page" aria-label="Go to page">${options}</select> of 604</label>
         <button class="chip" data-page="${p - 1}" ${p <= 1 ? "disabled" : ""}>Previous page →</button>
       </nav>
-      ${glyphs || state.mushafTrans ? "" : `<p class="empty">The mushaf page font didn't load, so this page is set in a regular Uthmani font.</p>`}
+      ${glyphs ? "" : `<p class="empty">The mushaf page font didn't load, so this page is set in a regular Uthmani font.</p>`}
     </div>`;
 }
 
@@ -1433,18 +1433,24 @@ function setView(view) {
   mushaf.token++; // drop any page still loading
   if (view === "list") { renderSurah(); scrollToAyah(state.current >= 0 ? state.current : state.selected, true); }
   else { mushaf.page = 0; renderSurah(); }
-  alignTafsir();
+  showTafsir();
 }
-function setMushafTrans(on) {
-  state.mushafTrans = on;
-  store.set("mushafTrans", on);
+// mushaf view only: the side panel shows the translation of the ayah being recited, no tafsir
+const transMode = () => state.transOnly && state.view === "mushaf";
+function setTransOnly(on) {
+  state.transOnly = on;
+  store.set("transOnly", on);
   $("trans-btn").setAttribute("aria-pressed", String(on));
-  $("trans-btn").textContent = on ? "Arabic mushaf" : "Translation only";
-  $("trans-btn").title = on ? "Back to the Arabic mushaf page" : "Show this mushaf page as English translation only";
-  if (state.view === "mushaf" && mushaf.page) showPage(mushaf.page);
+  $("trans-btn").textContent = on ? "Show tafsir" : "Translation only";
+  if (on && state.view === "mushaf") {
+    if (matchMedia("(max-width: 900px)").matches) openSheet();
+    else if (document.body.classList.contains("no-tafsir")) { setTafsirShown(true); return; }
+  }
+  showTafsir();
 }
-$("trans-btn").onclick = () => setMushafTrans(!state.mushafTrans);
-setMushafTrans(state.mushafTrans);
+$("trans-btn").onclick = () => setTransOnly(!state.transOnly);
+$("trans-btn").setAttribute("aria-pressed", String(state.transOnly));
+$("trans-btn").textContent = state.transOnly ? "Show tafsir" : "Translation only";
 $("view-btn").onclick = () => setView(state.view === "mushaf" ? "list" : "mushaf");
 setView(state.view);
 
