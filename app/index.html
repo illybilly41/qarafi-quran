@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qarafi Quran</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: ayah list on the left, tafsir reader on the right (a bottom sheet on phones), player pinned to the bottom. */
+:root {
+  --bg: #f3f4f1;
+  --surface: #fbfbf9;
+  --raised: #ffffff;
+  --ink: #1d2422;
+  --muted: #5d6763;
+  --line: #dde1dc;
+  --accent: #1f6b5c;
+  --accent-soft: #e2efeb;
+  --gold: #9a7a2e;
+  --active: #fff7df;
+  --warn: #8a5a12;
+
+  /* one colour per qari; both narrators of a qari share it */
+  --q-nafi: #c8414e; --q-ibnkathir: #d0731b; --q-abuamr: #a88a12; --q-ibnamir: #4f8f2f; --q-asim: #1f8a7d;
+  --q-hamza: #2f6fc4; --q-kisai: #7352c9; --q-abujafar: #b33d9b; --q-yaqub: #8a5634; --q-khalaf10: #57707d;
+  --shadow: 0 1px 2px rgba(20, 30, 28, .06), 0 8px 24px rgba(20, 30, 28, .06);
+
+  --font-quran: "Amiri Quran", "Amiri", "Scheherazade New", "Geeza Pro", serif;
+  --font-arabic: "Amiri", "Geeza Pro", "Times New Roman", serif;
+  --font-read: "Spectral", Georgia, "Times New Roman", serif;
+  --font-ui: "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+
+  --player-h: 76px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111615; --surface: #161c1b; --raised: #1c2422; --ink: #e6ebe8; --muted: #9aa6a1;
+    --line: #2a3431; --accent: #6cc2ad; --accent-soft: #1c302b; --gold: #d2b26a; --active: #2a2716;
+    --warn: #e0b060; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); color-scheme: dark;
+    --q-nafi: #ef7480; --q-ibnkathir: #f2a052; --q-abuamr: #e0c552; --q-ibnamir: #8fcb6b; --q-asim: #5fcfbf;
+    --q-hamza: #78a9f0; --q-kisai: #a98ef2; --q-abujafar: #e27cca; --q-yaqub: #c99272; --q-khalaf10: #9db3be;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111615; --surface: #161c1b; --raised: #1c2422; --ink: #e6ebe8; --muted: #9aa6a1;
+  --line: #2a3431; --accent: #6cc2ad; --accent-soft: #1c302b; --gold: #d2b26a; --active: #2a2716;
+  --warn: #e0b060; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); color-scheme: dark;
+   --q-nafi: #ef7480; --q-ibnkathir: #f2a052; --q-abuamr: #e0c552; --q-ibnamir: #8fcb6b; --q-asim: #5fcfbf;
+    --q-hamza: #78a9f0; --q-kisai: #a98ef2; --q-abujafar: #e27cca; --q-yaqub: #c99272; --q-khalaf10: #9db3be;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  height: 100%; padding-bottom: calc(var(--player-h) + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Reading column ───────────────────────────── */
+.reader { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 12px;
+  border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.brand { display: flex; flex-direction: column; margin-right: auto; min-width: 0; }
+.brand b { font: 600 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.brand span { font-size: 12px; color: var(--muted); }
+.field { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+select {
+  background: var(--raised); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px; max-width: 260px;
+}
+
+.surah-head {
+  padding: 28px 24px 18px; text-align: center; border-bottom: 1px solid var(--line);
+  display: grid; gap: 4px;
+}
+.surah-head .ar { font: 34px/1.4 var(--font-arabic); color: var(--ink); }
+.surah-head h1 { margin: 0; font: 600 22px/1.25 var(--font-read); text-wrap: balance; }
+.surah-head p { margin: 0; font-size: 13px; color: var(--muted); }
+.basmala { font: 26px/2 var(--font-quran); color: var(--gold); margin-top: 8px; }
+
+.ayahs { overflow-y: auto; flex: 1; scroll-padding: 80px 0; }
+.ayah {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px;
+  padding: 18px 24px 18px 16px; border-bottom: 1px solid var(--line);
+  cursor: pointer; transition: background-color .2s;
+}
+.ayah:hover { background: var(--surface); }
+.ayah.is-active { background: var(--active); }
+.ayah.is-selected { box-shadow: inset 3px 0 0 var(--accent); }
+.num {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+  display: grid; place-items: center; font: 500 12px var(--font-ui); color: var(--muted);
+  font-variant-numeric: tabular-nums; margin-top: 6px; background: var(--raised);
+}
+.ayah.is-active .num { border-color: var(--gold); color: var(--gold); }
+.ayah .text { min-width: 0; }
+.ayah .ar {
+  font: 28px/2.15 var(--font-quran); direction: rtl; text-align: right; margin: 0 0 6px;
+  overflow-wrap: break-word;
+}
+.ayah .en { font: 17px/1.6 var(--font-read); margin: 0; color: var(--ink); }
+.ayah .tools { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+a.chip { text-decoration: none; }
+.chip {
+  border: 1px solid var(--line); background: var(--raised); border-radius: 999px;
+  padding: 3px 11px; font-size: 12px; color: var(--muted);
+}
+.chip:hover { color: var(--ink); border-color: var(--muted); }
+.chip.sync { color: var(--warn); border-color: currentColor; }
+/* ── Mushaf page view (Madani 604-page mushaf, KFGQPC page fonts) ───────────── */
+.is-mushaf .legend, .is-mushaf #riwayat-btn { display: none; }
+.mushaf-wrap { display: grid; justify-items: center; gap: 12px; padding: 16px 16px 24px; }
+.mushaf {
+  width: min(100%, 600px, max(380px, calc((100dvh - 330px) / 1.52))); container-type: inline-size; background: var(--raised);
+  border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow);
+  padding: 14px clamp(12px, 4%, 26px) 10px;
+}
+.m-head, .m-foot { display: flex; justify-content: space-between; direction: rtl; font: 14px/1.4 var(--font-arabic); color: var(--muted); }
+.m-head { border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 6px; }
+.m-foot { justify-content: center; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+.m-line {
+  --lh: 10.4cqi; height: var(--lh); display: flex; align-items: center; justify-content: space-between;
+  direction: rtl; font-size: 6.5cqi; line-height: 1; white-space: nowrap; color: var(--ink);
+}
+.m-line.center { justify-content: center; gap: .3em; }
+.m-line.fallback { font: 5cqi/1 var(--font-quran); justify-content: center; gap: .25em; }
+.mw { cursor: pointer; border-radius: 4px; padding: .12em 0 .2em; transition: background-color .2s, color .2s; }
+.mw:hover { background: var(--accent-soft); }
+.mw.is-active { background: var(--active); color: var(--accent); }
+.mw.is-selected { box-shadow: inset 0 -2px 0 var(--accent); }
+.mw.in-repeat { box-shadow: inset 0 -2px 0 var(--gold); }
+.m-surah {
+  width: 100%; text-align: center; font: 4.6cqi/1.6 var(--font-arabic); color: var(--gold);
+  border: 1px solid currentColor; border-radius: 4px; outline: 1px solid currentColor; outline-offset: 2px;
+}
+.m-basmala { justify-content: center; font: 5cqi/1 var(--font-quran); color: var(--ink); }
+.mushaf.is-trans { width: min(100%, 720px); padding: 14px clamp(14px, 5%, 32px) 10px; }
+.m-trans { padding: 4px 0; }
+.m-trans .mw { display: block; font: 17px/1.65 var(--font-read); padding: 6px 8px; margin: 0 -8px 4px; direction: ltr; text-align: left; }
+.m-trans .mw.is-selected { box-shadow: inset 3px 0 0 var(--accent); }
+.m-trans .mw.in-repeat { box-shadow: inset 3px 0 0 var(--gold); }
+.m-trans .mt-num { font: 600 12px var(--font-ui); color: var(--gold); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.m-trans .mt-surah { text-align: center; font: 600 16px/1.4 var(--font-read); color: var(--gold); border: 1px solid currentColor; border-radius: 4px; padding: 6px; margin: 10px 0 12px; }
+body:not(.is-mushaf) #trans-btn { display: none; }
+#trans-btn[aria-pressed="true"], #repeat-one[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.ctl .one { position: absolute; font: 700 9px var(--font-ui); }
+#repeat-one { position: relative; }
+.m-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.m-nav .chip { padding: 6px 14px; font-size: 13px; }
+.m-nav select { font-size: 13px; padding: 5px 8px; }
+.loading, .empty { padding: 40px 24px; color: var(--muted); text-align: center; }
+
+/* ── Riwayat ───────────────────────────── */
+.riwayat-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 7px 12px; }
+.riwayat-btn .dots { display: inline-flex; }
+.riwayat-btn .dots i { width: 10px; height: 10px; border-radius: 50%; margin-left: -3px; border: 2px solid var(--raised); }
+.is-playing .topbar, .is-playing .legend { display: none; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 20px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--surface); }
+.legend .key { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+.legend .key i, .rw-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.w { border-radius: 4px; padding: 0 1px 4px; background-repeat: no-repeat; }
+.w.has-q { cursor: help; text-decoration: underline dotted var(--ink) 2px; text-underline-offset: 10px; text-decoration-skip-ink: none; }
+.w.has-q:hover { background-color: var(--accent-soft); }
+.panel {
+  position: fixed; z-index: 40; background: var(--raised); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: var(--shadow); width: min(440px, calc(100vw - 32px));
+  max-height: min(70vh, 560px); overflow-y: auto; padding: 16px 18px;
+}
+.panel h3 { margin: 0 0 2px; font: 600 15px var(--font-ui); }
+.panel .sub { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+.panel .x { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 22px; color: var(--muted); line-height: 1; }
+.rw-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.rw-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
+.rw-qari { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; margin-top: 8px; font: 600 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rw-opt { display: flex; align-items: center; gap: 7px; font-size: 13.5px; padding: 3px 0; cursor: pointer; min-width: 0; }
+.rw-opt input { accent-color: var(--accent); }
+.rw-opt.is-hafs { color: var(--muted); cursor: default; }
+.q-word { font: 30px/1.6 var(--font-quran); direction: rtl; text-align: right; margin: 2px 0 6px; }
+.q-sec { margin: 12px 0 4px; font: 600 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.q-group { padding: 9px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.q-who { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.q-who span { display: inline-flex; align-items: center; gap: 5px; }
+.q-who .is-hafs { font-weight: 600; }
+.q-desc { font: 18px/1.8 var(--font-arabic); direction: rtl; text-align: right; margin: 0; }
+.q-en { font: 15px/1.55 var(--font-read); margin: 0; color: var(--ink); }
+.ayah.in-repeat { box-shadow: inset 3px 0 0 var(--gold); }
+.ayah.in-repeat.is-selected { box-shadow: inset 3px 0 0 var(--gold), inset 6px 0 0 var(--accent); }
+.rp-row { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; }
+.rp-go { background: var(--accent); border-color: var(--accent); color: var(--raised); }
+.rp-go:hover { color: var(--raised); }
+.rp-info { color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-spacer { transition: height .25s ease; }
+.gems { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.gems summary { cursor: pointer; font: 600 14px var(--font-ui); color: var(--gold); }
+.gems summary span { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.gems ul { margin: 10px 0 4px; padding-left: 18px; display: grid; gap: 8px; }
+.gems li { font: 16px/1.6 var(--font-read); }
+.gems ul.rtl { padding: 0 20px 0 0; }
+.gems ul.rtl li { font: 18px/1.9 var(--font-arabic); color: var(--ink); }
+.gems ul.rtl li .ar { color: inherit; }
+.gems li .ar { display: block; font: 18px/1.9 var(--font-arabic); direction: rtl; text-align: right; color: var(--muted); }
+.tafsir-body p.gem { border-left: 3px solid var(--gold); padding-left: 14px; margin-left: -17px; }
+.tafsir-body p.ar.gem { border-left: 0; border-right: 3px solid var(--gold); padding: 0 14px 0 0; margin: 0 -17px 1em 0; }
+.gem-tag { display: block; font: 600 10.5px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; direction: ltr; text-align: left; }
+.q-group.is-hafs-group { background: var(--accent-soft); margin: 0 -18px; padding: 9px 18px; }
+
+/* ── Tafsir column ───────────────────────────── */
+.tafsir { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+.tafsir-head {
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 0; border-bottom: 1px solid var(--line);
+  display: grid; gap: 10px;
+}
+.tafsir-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tafsir-title h2 { margin: 0; font: 600 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tafsir-title .ref { font: 600 15px var(--font-read); }
+.tafsir-title .close { margin-left: auto; display: block; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); padding: 0 4px; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; }
+.tab {
+  border: 0; background: none; padding: 10px 14px; border-bottom: 2px solid transparent;
+  font-weight: 500; color: var(--muted); white-space: nowrap;
+}
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tafsir-opts { display: flex; align-items: center; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+.note { font-size: 12px; color: var(--warn); }
+.tafsir-body { overflow-y: auto; flex: 1; }
+.t-content { padding: 22px 28px 40px; }
+.t-controls { background: var(--surface); }
+.tafsir-body .covers { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+.tafsir-body p { font: 17px/1.75 var(--font-read); margin: 0 0 1em; max-width: 68ch; }
+.tafsir-body p.ar { font: 20px/2 var(--font-arabic); direction: rtl; text-align: right; max-width: none; }
+.tafsir-body .pending { color: var(--muted); }
+.tafsir-body .error { color: var(--warn); }
+.progress { height: 2px; background: var(--line); margin: -22px -28px 20px; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+
+/* ── Player ───────────────────────────── */
+.player {
+  position: fixed; inset: auto 0 0 0; z-index: 20;
+  background: var(--raised); border-top: 1px solid var(--line); box-shadow: var(--shadow);
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+}
+.controls { display: flex; align-items: center; gap: 6px; }
+.ctl {
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
+  display: grid; place-items: center; padding: 0;
+}
+.ctl svg { width: 18px; height: 18px; fill: currentColor; }
+.ctl.play { width: 50px; height: 50px; background: var(--accent); border-color: var(--accent); color: var(--raised); }
+.ctl.play svg { width: 22px; height: 22px; }
+.ctl[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.now { min-width: 0; display: grid; gap: 6px; }
+.now-line { display: flex; gap: 10px; align-items: baseline; font-size: 13px; color: var(--muted); min-width: 0; }
+.now-line b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now-line .time { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { position: relative; height: 6px; border-radius: 3px; background: var(--line); cursor: pointer; }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); width: 0; }
+.bar .ticks { position: absolute; inset: 0; pointer-events: none; }
+.bar .ticks span { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: .35; }
+.extras { display: flex; gap: 8px; align-items: center; }
+.open-tafsir[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.no-tafsir .app { grid-template-columns: minmax(0, 1fr); }
+.no-tafsir .tafsir { display: none; }
+.no-tafsir .reader { border-right: 0; }
+.no-tafsir .ayahs { padding-inline: max(0px, calc((100% - 900px) / 2)); }
+.status { font-size: 12px; color: var(--warn); }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .reader { border-right: 0; }
+  .tafsir {
+    position: fixed; inset: auto 0 calc(var(--player-h) + env(safe-area-inset-bottom, 0px)) 0; z-index: 15;
+    height: min(72vh, 680px); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0;
+    box-shadow: var(--shadow); transform: translateY(110%); transition: transform .25s ease;
+  }
+  .tafsir.is-open { transform: none; }
+  .tafsir-head { padding-top: 12px; }
+  .topbar { padding-inline: 16px; }
+  .ayah { padding: 16px 16px 16px 10px; grid-template-columns: 38px minmax(0, 1fr); }
+  .ayah .ar { font-size: 25px; }
+  .t-content { padding: 18px 18px 32px; }
+  .t-controls { position: sticky; top: 0; z-index: 2; }
+  .progress { margin: -18px -18px 16px; }
+  .player { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .controls { justify-content: center; order: 2; }
+  .extras { order: 3; justify-content: center; }
+  :root { --player-h: 168px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="reader" aria-label="Quran">
+    <header class="topbar">
+      <div class="brand"><b>Qarafi Quran</b><span>Sheikh Abdullah Al-Qarafi · Hafs ʿan ʿĀṣim</span></div>
+      <button class="riwayat-btn" id="view-btn" title="Switch between the mushaf page and the ayah list with translation">Ayah list</button>
+      <button class="riwayat-btn" id="trans-btn" aria-pressed="false" title="Show this mushaf page as English translation only">Translation only</button>
+      <button class="riwayat-btn" id="riwayat-btn" aria-haspopup="dialog"><span class="dots" id="riwayat-dots"></span>Riwayat</button>
+      <button class="riwayat-btn" id="random-btn" title="Go to a random ayah anywhere in the Quran">Random ayah</button>
+      <label class="field" for="surah">Surah
+        <select id="surah"></select>
+      </label>
+    </header>
+    <div class="legend" id="legend"></div>
+    <div class="ayahs" id="ayahs">
+      <div class="loading">Loading…</div>
+    </div>
+  </section>
+
+  <aside class="tafsir" id="tafsir" aria-label="Tafsir">
+    <div class="tafsir-body" id="tafsir-body"><div class="t-spacer" id="t-spacer"></div>
+      <div class="t-controls">
+    <div class="tafsir-head">
+      <div class="tafsir-title">
+        <h2>Tafsir</h2><span class="ref" id="tafsir-ref"></span>
+        <button class="close" id="tafsir-close" aria-label="Hide the tafsir" title="Hide the tafsir">×</button>
+      </div>
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-src="ibnkathir">Ibn Kathir</button>
+        <button class="tab" role="tab" data-src="qurtubi">al-Qurtubi</button>
+        <button class="tab" role="tab" data-src="tabari">al-Tabari</button>
+      </div>
+    </div>
+    <div class="tafsir-opts">
+      <label class="toggle"><input type="checkbox" id="follow" checked> Follow the recitation</label>
+      <label class="toggle" id="arabic-wrap"><input type="checkbox" id="show-arabic"> Show the Arabic</label>
+      <span class="note" id="mt-note">Machine-translated from the Arabic, so expect rough wording.</span>
+    </div>
+      </div>
+      <div class="t-content" id="tafsir-content"></div>
+    </div>
+  </aside>
+</div>
+
+<footer class="player" id="player">
+  <div class="controls">
+    <button class="ctl" id="prev" aria-label="Previous ayah"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="ctl play" id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="play-icon"><path d="M7 4v16l13-8z"/></svg></button>
+    <button class="ctl" id="next" aria-label="Next ayah"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button class="ctl" id="repeat" aria-pressed="false" aria-haspopup="dialog" aria-label="Repeat ayahs" title="Repeat ayahs"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
+    <button class="ctl" id="repeat-one" aria-pressed="false" aria-label="Repeat this ayah" title="Repeat this ayah until you stop it (R)"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg><span class="one">1</span></button>
+  </div>
+  <div class="now">
+    <div class="now-line"><b id="now-title">—</b><span id="now-ayah"></span><span class="rp-info" id="repeat-info"></span><span class="time" id="time">0:00 / 0:00</span></div>
+    <div class="bar" id="bar"><i id="bar-fill"></i><div class="ticks" id="ticks"></div></div>
+  </div>
+  <div class="extras">
+    <span class="status" id="status"></span>
+    <button class="chip" id="reset-fixes" hidden title="Go back to the automatic ayah timings for this surah">Reset my timing fixes</button>
+    <button class="chip open-tafsir" id="open-tafsir" aria-pressed="true">Tafsir</button>
+    <label class="field" for="rate">Speed
+      <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select>
+    </label>
+  </div>
+</footer>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script src="timings.js"></script>
+<script src="qiraat.js"></script>
+<script src="fawaid.js"></script>
+<script>
+"use strict";
+
+const API = "https://api.quran.com/api/v4";
+const AUDIO = "https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/";
+const TRANSLATION_ID = 20; // Saheeh International
+const TAFSIRS = {
+  ibnkathir: { id: 169, name: "Ibn Kathir (abridged)", english: true },
+  qurtubi: { id: 90, name: "al-Qurtubi, al-Jāmiʿ li-Aḥkām al-Qurʾān", english: false },
+  tabari: { id: 15, name: "al-Tabari, Jāmiʿ al-Bayān", english: false },
+};
+
+const $ = (id) => document.getElementById(id);
+const audio = $("audio");
+
+// ── Storage (per-browser conveniences; the app works without it) ──────────
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem("qq:" + key); return v === null ? fallback : JSON.parse(v); }
+    catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem("qq:" + key, JSON.stringify(value)); } catch { /* full or blocked */ }
+  },
+};
+
+const state = {
+  chapters: [],
+  surah: store.get("surah", 1),
+  verses: [],
+  current: -1, // ayah index the audio is in
+  selected: store.get("ayah", 0), // ayah index whose tafsir is shown
+  source: store.get("source", "ibnkathir"),
+  showArabic: store.get("showArabic", false),
+  follow: store.get("follow", true),
+  repeat: null, // { from, to, times, left } while a range is looping
+  pendingSeek: null,
+  mushafTrans: store.get("mushafTrans", false), // mushaf view shows the page's English translation only
+  view: store.get("view", "mushaf"), // "mushaf" (one Madani page) or "list" (ayahs with translation)
+};
+
+// ── Timings ───────────────────────────────────────────────────────────────
+function baseTimings(surah) {
+  const t = (window.QARAFI_TIMINGS || {})[surah];
+  return t ? { starts: t.starts.slice(), end: t.end } : null;
+}
+function timings(surah) {
+  const base = baseTimings(surah);
+  if (!base) return null;
+  const fixes = store.get("fix:" + surah, {});
+  for (const [i, t] of Object.entries(fixes)) base.starts[+i] = t;
+  // keep starts in order after manual fixes
+  for (let i = 1; i < base.starts.length; i++) {
+    if (base.starts[i] <= base.starts[i - 1]) base.starts[i] = base.starts[i - 1] + 0.3;
+  }
+  return base;
+}
+function ayahAt(t, tm) {
+  if (!tm) return -1;
+  let lo = 0, hi = tm.starts.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (tm.starts[mid] <= t + 0.05) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return ans;
+}
+function ayahEnd(i, tm) {
+  return i + 1 < tm.starts.length ? tm.starts[i + 1] : tm.end + 0.4;
+}
+
+// ── Data ──────────────────────────────────────────────────────────────────
+async function getJSON(url, signal) {
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error(`${r.status} from ${new URL(url).host}`);
+  return r.json();
+}
+
+async function loadChapters() {
+  const { chapters } = await getJSON(`${API}/chapters?language=en`);
+  state.chapters = chapters;
+  const sel = $("surah");
+  sel.innerHTML = chapters.map((c) =>
+    `<option value="${c.id}">${c.id}. ${c.name_simple} (${c.translated_name.name})</option>`).join("");
+  sel.value = state.surah;
+}
+
+async function loadVerses(surah) {
+  const out = [];
+  for (let page = 1; ; page++) {
+    const d = await getJSON(`${API}/verses/by_chapter/${surah}?language=en&translations=${TRANSLATION_ID}` +
+      `&fields=text_uthmani&words=true&word_fields=text_uthmani,page_number&per_page=50&page=${page}`);
+    out.push(...d.verses);
+    if (!d.pagination || page >= d.pagination.total_pages) break;
+  }
+  return out;
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────
+function cleanTranslation(html) {
+  const d = document.createElement("div");
+  d.innerHTML = html;
+  d.querySelectorAll("sup").forEach((s) => s.remove());
+  return d.textContent.trim();
+}
+function esc(s) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function renderSurah() {
+  if (state.view === "mushaf") {
+    mushaf.autoPage = 0; mushaf.page = 0; // a new surah can start on the page already showing
+    renderTicks(); markAyahs(); updateSyncButtons(); paintQiraat(); renderRepeat();
+    return;
+  }
+  const c = state.chapters.find((x) => x.id === state.surah);
+  const tm = timings(state.surah);
+  const showBasmala = state.surah !== 1 && state.surah !== 9;
+  const head = `
+    <div class="surah-head">
+      <div class="ar">${c ? c.name_arabic : ""}</div>
+      <h1>${c ? `${c.name_simple} · ${esc(c.translated_name.name)}` : ""}</h1>
+      <p>${c ? `${c.verses_count} ayahs · ${c.revelation_place === "makkah" ? "Makki" : "Madani"}` : ""}${
+        tm ? "" : " · ayah timings not ready, so the surah plays without highlighting"}</p>
+      ${showBasmala ? `<div class="basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</div>` : ""}
+    </div>`;
+  const rows = state.verses.map((v, i) => `
+    <article class="ayah" data-i="${i}" id="a${i}">
+      <div class="num">${v.verse_number}</div>
+      <div class="text">
+        <p class="ar" lang="ar">${ayahWords(v)}</p>
+        <p class="en">${esc(cleanTranslation(v.translations[0].text))}</p>
+        <div class="tools">
+          <button class="chip" data-act="play">Play from here</button>
+          <button class="chip" data-act="tafsir">Tafsir</button>
+          <button class="chip" data-act="repeat1">Repeat this ayah</button>
+          <button class="chip" data-act="repeat">Repeat range…</button>
+          ${Q.words[v.verse_key] ? `<a class="chip" href="https://quran.com/${v.verse_key}/qiraat" target="_blank" rel="noopener">Qiraʾat on Quran.com ↗</a>` : ""}
+          <button class="chip sync" data-act="sync" hidden title="If the highlight is late or early, tap this the moment the reciter starts this ayah">Ayah starts now</button>
+        </div>
+      </div>
+    </article>`).join("");
+  $("ayahs").innerHTML = head + rows;
+  $("ayahs").scrollTop = 0;
+  renderTicks();
+  markAyahs();
+  updateSyncButtons();
+  paintQiraat();
+  renderRepeat();
+}
+
+function renderTicks() {
+  const tm = timings(state.surah);
+  const dur = audio.duration;
+  if (!tm || !isFinite(dur) || dur <= 0) { $("ticks").innerHTML = ""; return; }
+  $("ticks").innerHTML = tm.starts.length > 120 ? "" :
+    tm.starts.map((s) => `<span style="left:${(s / dur * 100).toFixed(3)}%"></span>`).join("");
+}
+
+function markAyahs() {
+  document.querySelectorAll(".ayah.is-active, .ayah.is-selected").forEach((el) => el.classList.remove("is-active", "is-selected"));
+  const a = $("a" + state.current);
+  if (a) a.classList.add("is-active");
+  const s = $("a" + state.selected);
+  if (s) s.classList.add("is-selected");
+  const v = state.verses[state.current];
+  $("now-ayah").textContent = v ? `Ayah ${v.verse_number}` : "";
+  if (state.view === "mushaf") { markMushaf(); followPage(); }
+}
+
+function updateResetButton() {
+  $("reset-fixes").hidden = !Object.keys(store.get("fix:" + state.surah, {})).length;
+}
+$("reset-fixes").onclick = () => {
+  try { localStorage.removeItem("qq:fix:" + state.surah); } catch { /* blocked storage */ }
+  updateResetButton();
+  renderTicks();
+  setStatus("Back to the automatic timings for this surah");
+};
+
+function updateSyncButtons() {
+  updateResetButton();
+  const show = !audio.paused && !!timings(state.surah);
+  document.querySelectorAll('[data-act="sync"]').forEach((b) => { b.hidden = !show; });
+}
+
+function scrollToAyah(i, toTop = false) {
+  const el = $("a" + i);
+  if (!el) return;
+  const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (toTop) {
+    const list = $("ayahs");
+    list.scrollTo({ top: list.scrollTop + el.getBoundingClientRect().top - list.getBoundingClientRect().top, behavior: smooth });
+    return;
+  }
+  const box = $("ayahs").getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (r.top < box.top + 40 || r.bottom > box.bottom - 40) {
+    el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+}
+
+// ── Surah loading ────────────────────────────────────────────────────────
+async function openSurah(surah, { ayah = 0, play = false } = {}) {
+  if (state.repeat) stopRepeat();
+  state.surah = surah;
+  store.set("surah", surah);
+  $("surah").value = surah;
+  $("ayahs").innerHTML = `<div class="loading">Loading surah ${surah}…</div>`;
+  const c = state.chapters.find((x) => x.id === surah);
+  $("now-title").textContent = c ? `${c.id}. ${c.name_simple}` : `Surah ${surah}`;
+  audio.src = AUDIO + String(surah).padStart(3, "0") + ".mp3";
+  audio.playbackRate = +$("rate").value;
+  state.current = -1;
+  try {
+    state.verses = await loadVerses(surah);
+  } catch (e) {
+    $("ayahs").innerHTML = `<div class="empty">Couldn't load the text (${esc(e.message)}). Check your internet connection, then pick the surah again.</div>`;
+    return;
+  }
+  state.selected = Math.min(ayah, state.verses.length - 1);
+  store.set("ayah", state.selected);
+  renderSurah();
+  scrollToAyah(state.selected);
+  showTafsir();
+  const tm = timings(surah);
+  if (tm && state.selected > 0) state.pendingSeek = tm.starts[state.selected];
+  if (play) playFrom(state.selected);
+}
+
+function playFrom(i) {
+  const tm = timings(state.surah);
+  // from the first ayah, start at the top so the basmala plays too
+  const t = tm && i > 0 ? tm.starts[i] : 0;
+  if (audio.readyState >= 1) audio.currentTime = t; else state.pendingSeek = t;
+  state.current = tm ? i : -1;
+  markAyahs();
+  if (tm) scrollToAyah(i, true);
+  audio.play().catch((e) => setStatus("Couldn't start the audio: " + e.message));
+}
+
+// ── Playback loop ────────────────────────────────────────────────────────
+let raf = 0;
+function tick() {
+  const tm = timings(state.surah);
+  const t = audio.currentTime;
+  if (tm) {
+    const rp = state.repeat;
+    if (rp && t >= ayahEnd(rp.to, tm) - 0.05 && t < ayahEnd(rp.to, tm) + 1.5) {
+      if (rp.left > 1) {
+        rp.left--;
+        audio.currentTime = rp.from > 0 ? tm.starts[rp.from] : 0;
+        renderRepeat();
+      } else {
+        stopRepeat(); // done: carry on with the next ayah
+      }
+    } else {
+      const i = ayahAt(t, tm);
+      if (i !== state.current) {
+        state.current = i;
+        markAyahs();
+        if (i >= 0) {
+          scrollToAyah(i, true); // the ayah being recited moves to the top of the list
+          if (state.follow) { state.selected = i; store.set("ayah", i); markAyahs(); showTafsirSoon(); }
+        }
+      }
+    }
+  }
+  if (state.view === "mushaf") followPage();
+  const dur = audio.duration || 0;
+  $("bar-fill").style.width = dur ? (t / dur * 100) + "%" : "0";
+  $("time").textContent = `${fmt(t)} / ${fmt(dur)}`;
+  if (!audio.paused) raf = requestAnimationFrame(tick);
+}
+function fmt(s) {
+  if (!isFinite(s)) return "0:00";
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+function setStatus(msg) { $("status").textContent = msg; }
+
+audio.addEventListener("loadedmetadata", () => {
+  if (state.pendingSeek != null) { audio.currentTime = state.pendingSeek; state.pendingSeek = null; }
+  renderTicks();
+  tick();
+});
+audio.addEventListener("play", () => {
+  $("play").setAttribute("aria-label", "Pause");
+  $("play-icon").innerHTML = '<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>';
+  setStatus("");
+  updateSyncButtons();
+  setPlayingView(true);
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+});
+audio.addEventListener("pause", () => {
+  $("play").setAttribute("aria-label", "Play");
+  $("play-icon").innerHTML = '<path d="M7 4v16l13-8z"/>';
+  updateSyncButtons();
+  setPlayingView(false);
+  tick();
+});
+
+// While playing, the top bar and riwayat key get out of the way so the ayah being
+// recited sits at the very top of the screen; they come back on pause.
+function setPlayingView(on) {
+  document.body.classList.toggle("is-playing", on);
+  requestAnimationFrame(() => {
+    if (on && state.current >= 0) scrollToAyah(state.current, true);
+    alignTafsir();
+  });
+}
+audio.addEventListener("waiting", () => setStatus("Buffering…"));
+audio.addEventListener("playing", () => setStatus(""));
+audio.addEventListener("error", () => setStatus("The recitation didn't load. Check your connection."));
+audio.addEventListener("ended", () => {
+  if (state.surah < 114) openSurah(state.surah + 1, { play: true });
+});
+
+// ── Controls ─────────────────────────────────────────────────────────────
+$("play").onclick = () => {
+  if (audio.paused) {
+    if (state.current < 0 && audio.currentTime < 0.5) playFrom(state.selected);
+    else audio.play().catch((e) => setStatus("Couldn't start the audio: " + e.message));
+  } else audio.pause();
+};
+function step(d) {
+  const tm = timings(state.surah);
+  if (!tm) { audio.currentTime = Math.max(0, audio.currentTime + d * 10); return; }
+  const base = state.current >= 0 ? state.current : state.selected;
+  // "previous" restarts the current ayah if it's more than 2 s in
+  let i = base + d;
+  if (d < 0 && state.current >= 0 && audio.currentTime - tm.starts[state.current] > 2) i = state.current;
+  i = Math.max(0, Math.min(state.verses.length - 1, i));
+  state.selected = i; store.set("ayah", i);
+  if (audio.paused) { audio.currentTime = tm.starts[i]; state.current = i; markAyahs(); scrollToAyah(i); showTafsir(); }
+  else playFrom(i);
+}
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("repeat").onclick = (e) => {
+  if (openPanel?.dataset.kind === "repeat") { closePanel(); return; }
+  openRepeat(e.currentTarget);
+};
+
+function openRepeat(anchor, at) {
+  if (!timings(state.surah)) { setStatus("Repeat needs ayah timings, which this surah doesn't have yet."); return; }
+  const rp = state.repeat;
+  const from = rp ? rp.from : at ?? Math.max(state.current, state.selected, 0);
+  const to = rp ? rp.to : from;
+  const opts = (sel) => state.verses.map((v, i) => `<option value="${i}"${i === sel ? " selected" : ""}>${v.verse_number}</option>`).join("");
+  const times = [[1, "1 time"], [2, "2 times"], [3, "3 times"], [5, "5 times"], [7, "7 times"], [10, "10 times"], [0, "Until I stop it"]];
+  const el = showPanel(`
+    <h3>Repeat ayahs</h3>
+    <p class="sub">Loops the ayahs you choose, then carries on with the surah.</p>
+    <div class="rp-row">
+      <label class="field" for="rp-from">From ayah <select id="rp-from">${opts(from)}</select></label>
+      <label class="field" for="rp-to">to <select id="rp-to">${opts(to)}</select></label>
+    </div>
+    <div class="rp-row">
+      <label class="field" for="rp-times">Play <select id="rp-times">${times.map(([n, l]) =>
+        `<option value="${n}"${(rp ? rp.times : 3) === n ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+    </div>
+    <div class="rw-presets" style="margin:14px 0 0">
+      <button class="chip rp-go" id="rp-start">${rp ? "Update" : "Start repeating"}</button>
+      ${rp ? `<button class="chip" id="rp-stop">Stop repeating</button>` : ""}
+    </div>`, anchor);
+  el.dataset.kind = "repeat";
+  const fromSel = el.querySelector("#rp-from"), toSel = el.querySelector("#rp-to");
+  fromSel.onchange = () => { if (+toSel.value < +fromSel.value) toSel.value = fromSel.value; };
+  toSel.onchange = () => { if (+toSel.value < +fromSel.value) fromSel.value = toSel.value; };
+  el.querySelector("#rp-start").onclick = () => {
+    const n = +el.querySelector("#rp-times").value;
+    state.repeat = { from: +fromSel.value, to: +toSel.value, times: n, left: n || Infinity };
+    closePanel();
+    renderRepeat();
+    selectAyah(state.repeat.from);
+    scrollToAyah(state.repeat.from);
+    playFrom(state.repeat.from);
+  };
+  el.querySelector("#rp-stop")?.addEventListener("click", () => { stopRepeat(); closePanel(); });
+}
+
+// one tap: loop a single ayah until stopped (tap again to stop)
+function toggleRepeatOne(i) {
+  const rp = state.repeat;
+  if (i == null) i = state.current >= 0 ? state.current : state.selected;
+  if (rp && rp.from === rp.to && rp.from === i) { stopRepeat(); closePanel(); return; }
+  if (!timings(state.surah)) { setStatus("Repeat needs ayah timings, which this surah doesn't have yet."); return; }
+  closePanel();
+  state.repeat = { from: i, to: i, times: 0, left: Infinity };
+  renderRepeat();
+  selectAyah(i);
+  playFrom(i);
+}
+$("repeat-one").onclick = () => toggleRepeatOne();
+
+function stopRepeat() {
+  state.repeat = null;
+  renderRepeat();
+}
+
+function renderRepeat() {
+  const rp = state.repeat;
+  $("repeat").setAttribute("aria-pressed", String(!!rp && rp.from !== rp.to));
+  $("repeat-one").setAttribute("aria-pressed", String(!!rp && rp.from === rp.to));
+  document.querySelectorAll(".ayah.in-repeat").forEach((el) => el.classList.remove("in-repeat"));
+  if (!rp) { $("repeat-info").textContent = ""; return; }
+  for (let i = rp.from; i <= rp.to; i++) $("a" + i)?.classList.add("in-repeat");
+  markMushaf();
+  const a = state.verses[rp.from]?.verse_number, b = state.verses[rp.to]?.verse_number;
+  const range = a === b ? `ayah ${a}` : `ayahs ${a}–${b}`;
+  const round = rp.times ? ` · ${rp.times - rp.left + 1} of ${rp.times}` : "";
+  $("repeat-info").textContent = `Repeating ${range}${round}`;
+}
+$("rate").onchange = () => { audio.playbackRate = +$("rate").value; };
+$("bar").onclick = (e) => {
+  const r = $("bar").getBoundingClientRect();
+  if (audio.duration) audio.currentTime = (e.clientX - r.left) / r.width * audio.duration;
+  tick();
+};
+// every ayah in the Quran is equally likely, so long surahs come up more often than short ones
+$("random-btn").onclick = () => {
+  const total = state.chapters.reduce((n, c) => n + c.verses_count, 0);
+  let r = Math.floor(Math.random() * total);
+  const c = state.chapters.find((x) => (r -= x.verses_count) < 0);
+  openSurah(c.id, { ayah: c.verses_count + r, play: !audio.paused });
+};
+$("surah").onchange = () => openSurah(+$("surah").value, { play: !audio.paused });
+
+$("ayahs").addEventListener("click", (e) => {
+  const turn = e.target.closest("[data-page]");
+  if (turn) { showPage(+turn.dataset.page); return; }
+  const mw = e.target.closest(".mw");
+  if (mw) {
+    const [s, a] = mw.dataset.v.split(":").map(Number);
+    if (s !== state.surah) { openSurah(s, { ayah: a - 1, play: true }); return; }
+    selectAyah(a - 1);
+    if (timings(state.surah)) playFrom(a - 1);
+    return;
+  }
+  const card = e.target.closest(".ayah");
+  if (!card || e.target.closest("a")) return; // links open Quran.com without starting playback
+  const i = +card.dataset.i;
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "sync") { fixStart(i); return; }
+  if (act === "tafsir") { selectAyah(i); openSheet(); return; }
+  if (act === "repeat1") { toggleRepeatOne(i); return; }
+  if (act === "repeat") { openRepeat(e.target.closest("[data-act]"), i); return; }
+  if (act === "play" || !act) {
+    selectAyah(i);
+    if (timings(state.surah)) playFrom(i);
+  }
+});
+
+function selectAyah(i) {
+  state.selected = i; store.set("ayah", i);
+  markAyahs(); showTafsir();
+}
+
+function fixStart(i) {
+  const fixes = store.get("fix:" + state.surah, {});
+  const t = Math.max(0, audio.currentTime - 0.25);
+  fixes[i] = +t.toFixed(2);
+  // later ayahs that now start before this one move along with it
+  const tm = baseTimings(state.surah);
+  const shift = t - tm.starts[i];
+  for (let k = i + 1; k < tm.starts.length; k++) {
+    const cur = fixes[k] ?? tm.starts[k];
+    if (cur <= t + 0.3) fixes[k] = +(cur + Math.max(shift, 0.3)).toFixed(2);
+  }
+  store.set("fix:" + state.surah, fixes);
+  updateResetButton();
+  state.current = i;
+  markAyahs();
+  setStatus(`Saved: ayah ${state.verses[i].verse_number} now starts at ${fmt(t)}`);
+  renderTicks();
+}
+
+// keyboard: space play/pause, arrows step
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("select, input, textarea")) return;
+  if (e.key === " ") { e.preventDefault(); $("play").click(); }
+  else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
+  else if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toggleRepeatOne(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+  else if (state.view === "mushaf" && e.key === "PageDown") { e.preventDefault(); showPage(mushaf.page + 1); }
+  else if (state.view === "mushaf" && e.key === "PageUp") { e.preventDefault(); showPage(mushaf.page - 1); }
+});
+
+// ── Tafsir ───────────────────────────────────────────────────────────────
+const tafsirCache = new Map(); // `${id}:${key}` → { paragraphs, verses }
+const translationCache = new Map(); // hash of Arabic paragraph → English
+let tafsirToken = 0;
+let tafsirTimer = 0;
+
+function showTafsirSoon() {
+  clearTimeout(tafsirTimer);
+  tafsirTimer = setTimeout(showTafsir, 700);
+}
+
+function hash(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + ":" + s.length;
+}
+
+function paragraphsFrom(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const blocks = doc.body.firstChild.querySelectorAll("p, h1, h2, h3, h4, li");
+  const out = [];
+  const add = (txt) => {
+    txt = txt.replace(/\s+/g, " ").trim();
+    if (txt && !/^[*\s.]+$/.test(txt)) out.push(txt);
+  };
+  if (blocks.length) blocks.forEach((b) => add(b.textContent));
+  else doc.body.textContent.split(/\n{2,}/).forEach(add);
+  return out;
+}
+
+async function fetchTafsir(src, key, signal) {
+  const t = TAFSIRS[src];
+  const ck = `${t.id}:${key}`;
+  if (tafsirCache.has(ck)) return tafsirCache.get(ck);
+  const { tafsir } = await getJSON(`${API}/tafsirs/${t.id}/by_ayah/${key}`, signal);
+  const res = { paragraphs: paragraphsFrom(tafsir.text || ""), verses: Object.keys(tafsir.verses || {}) };
+  tafsirCache.set(ck, res);
+  return res;
+}
+
+// Google's public translate endpoint; paragraphs go in batches of ~3.5k characters.
+async function translateText(text, signal) {
+  const r = await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t", {
+    method: "POST", body: new URLSearchParams({ q: text }), signal,
+  });
+  if (!r.ok) throw new Error(`translation service returned ${r.status}`);
+  const data = await r.json();
+  return (data[0] || []).map((seg) => seg[0] || "").join("");
+}
+const mostlyArabic = (s) => (s.match(/[؀-ۿ]/g) || []).length > s.length * 0.3;
+
+async function translateBatch(texts, signal) {
+  const english = await translateText(texts.join("\n\n"), signal);
+  const parts = english.split(/\n\s*\n/);
+  // if the paragraph breaks didn't survive, keep the batch as one block
+  if (parts.length !== texts.length) return [english];
+  // the service sometimes hands a paragraph back untranslated inside a batch; retry those alone
+  for (let i = 0; i < parts.length; i++) {
+    if (mostlyArabic(parts[i])) parts[i] = await translateText(texts[i], signal);
+  }
+  return parts;
+}
+
+function groupForTranslation(paragraphs) {
+  const groups = [];
+  let cur = [], size = 0;
+  for (const p of paragraphs) {
+    if (p.length > 3500) {
+      // split very long paragraphs at sentence ends
+      if (cur.length) { groups.push(cur); cur = []; size = 0; }
+      let rest = p;
+      while (rest.length > 3500) {
+        let cut = rest.lastIndexOf(".", 3500);
+        if (cut < 1500) cut = rest.lastIndexOf(" ", 3500);
+        if (cut < 1500) cut = 3500;
+        groups.push([rest.slice(0, cut + 1)]);
+        rest = rest.slice(cut + 1);
+      }
+      if (rest.trim()) groups.push([rest]);
+      continue;
+    }
+    if (size + p.length > 3500 && cur.length) { groups.push(cur); cur = []; size = 0; }
+    cur.push(p); size += p.length + 2;
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+
+function stored(key) { return store.get("tr:" + key, null); }
+function remember(key, value) { translationCache.set(key, value); store.set("tr:" + key, value); }
+
+let activeController = null;
+async function showTafsir() {
+  clearTimeout(tafsirTimer);
+  if (document.body.classList.contains("no-tafsir") && !matchMedia("(max-width: 900px)").matches) return;
+  const v = state.verses[state.selected];
+  if (!v) return;
+  const src = state.source;
+  const t = TAFSIRS[src];
+  const token = ++tafsirToken;
+  activeController?.abort();
+  const ctrl = (activeController = new AbortController());
+
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.src === src)));
+  $("tafsir-ref").textContent = `${state.chapters.find((c) => c.id === state.surah)?.name_simple ?? ""} ${v.verse_key}`;
+  $("mt-note").hidden = t.english;
+  $("arabic-wrap").hidden = t.english;
+  const body = $("tafsir-content");
+  body.innerHTML = `<p class="pending">Loading ${t.name}…</p>`;
+  $("tafsir-body").scrollTop = 0;
+  alignTafsir();
+
+  let data;
+  try {
+    data = await fetchTafsir(src, v.verse_key, ctrl.signal);
+  } catch (e) {
+    if (token === tafsirToken) body.innerHTML = `<p class="error">Couldn't load this tafsir (${esc(e.message)}). Try again in a moment.</p>`;
+    return;
+  }
+  if (token !== tafsirToken) return;
+
+  const covers = data.verses.length > 1
+    ? `<p class="covers">This passage covers ayahs ${data.verses[0]}–${data.verses[data.verses.length - 1]}.</p>` : "";
+  if (!data.paragraphs.length) {
+    body.innerHTML = `<p class="pending">${t.name} has no separate entry for this ayah. It is usually explained with a nearby ayah, so try the one before it.</p>`;
+    return;
+  }
+
+  const gems = gemsBlock(v);
+  if (t.english) {
+    body.innerHTML = gems + covers + data.paragraphs.map((p) => para(p, p)).join("");
+    wireGems(body, v);
+    return;
+  }
+
+  // Arabic source: show English as it arrives, optionally with the Arabic under each paragraph
+  const groups = groupForTranslation(data.paragraphs);
+  body.innerHTML = `<div class="progress"><i id="tprog"></i></div>${gems}${covers}<div id="tout"></div>`;
+  wireGems(body, v);
+  const outEl = $("tout");
+  let done = 0;
+  for (const g of groups) {
+    if (token !== tafsirToken) return;
+    const key = hash(g.join("\n\n"));
+    let english = translationCache.get(key) || stored(key);
+    if (!english) {
+      try {
+        english = await translateBatch(g, ctrl.signal);
+        remember(key, english);
+      } catch (e) {
+        if (token !== tafsirToken || e.name === "AbortError") return;
+        english = null;
+        outEl.insertAdjacentHTML("beforeend", `<p class="error">Part of this passage couldn't be translated (${esc(e.message)}). The Arabic is shown instead.</p>`);
+      }
+    }
+    if (token !== tafsirToken) return;
+    const html = (english && english.length === g.length)
+      ? g.map((ar, i) => para(english[i].trim(), ar) + (state.showArabic ? `<p class="ar" lang="ar">${esc(ar)}</p>` : "")).join("")
+      : (english ? para(english.join(" ").trim(), g.join(" ")) : "") +
+        ((state.showArabic || !english) ? g.map((ar) => para(ar, ar, true)).join("") : "");
+    outEl.insertAdjacentHTML("beforeend", html);
+    done++;
+    const bar = $("tprog");
+    if (bar) bar.style.width = (done / groups.length * 100) + "%";
+  }
+  const prog = body.querySelector(".progress");
+  if (prog && token === tafsirToken) prog.remove();
+}
+
+// Paragraphs where the scholar himself flags something as remarkable, a subtle point, a hidden
+// wisdom or a benefit. Matched on the original wording; "gharib" is left out because in hadith
+// grading it means a single-chain report, not something wondrous.
+const GEM_AR = /عجيب|عجيبة|العجائب|أعجب|لطيفة|لطائف|نكتة|النكت|فائدة|فوائد|إعجاز|بديع|سر في|من أسرار|حكمة في|الحكمة في|دقيقة/;
+const GEM_EN = /\b(remarkable|amazing|marvel\w*|wonder(ful|s)?|miracle|miraculous|subtle|astonishing|profound|wisdom behind|benefit[s]? of this)\b/i;
+function para(text, source, arabic = false) {
+  const gem = GEM_AR.test(source) || GEM_EN.test(source);
+  const cls = [arabic ? "ar" : "", gem ? "gem" : ""].filter(Boolean).join(" ");
+  return `<p${cls ? ` class="${cls}"` : ""}${arabic ? ' lang="ar"' : ""}>${gem ? '<span class="gem-tag">Noteworthy</span>' : ""}${esc(text)}</p>`;
+}
+
+const fawaidEnCache = new Map();
+function gemsBlock(v) {
+  const list = (window.FAWAID || {})[v.page_number];
+  if (!list || !list.length) return "";
+  const english = list.every((f) => f[1]) ? list.map((f) => f[1]) : fawaidEnCache.get(v.page_number) || store.get("fw:" + v.page_number, null);
+  const items = list.map(([ar], i) => `<li>${english ? `<span class="en">${esc(english[i])}</span>` : ""}${
+    !english || state.showArabic ? `<span class="ar" lang="ar">${esc(ar)}</span>` : ""}</li>`).join("");
+  return `<details class="gems" open>
+    <summary>Gems from this page <span>al-Mukhtasar fi al-Tafsir · mushaf page ${v.page_number}</span></summary>
+    <ul${english ? "" : ' class="rtl" dir="rtl" lang="ar"'}>${items}</ul>
+    ${english ? "" : `<button class="chip" id="gems-en">Show in English</button>`}
+  </details>`;
+}
+function wireGems(body, v) {
+  const btn = body.querySelector("#gems-en");
+  if (!btn) return;
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Translating…";
+    try {
+      const list = window.FAWAID[v.page_number].map((f) => f[0]);
+      const en = await translateBatch(list);
+      if (en.length !== list.length) throw new Error("the translation came back in one piece");
+      fawaidEnCache.set(v.page_number, en);
+      store.set("fw:" + v.page_number, en);
+      const box = body.querySelector(".gems");
+      box.outerHTML = gemsBlock(v);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = /429/.test(e.message) ? "Translation is busy. Try again in a few minutes" : "Couldn't translate. Try again";
+    }
+  };
+}
+
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".tab");
+  if (!b) return;
+  state.source = b.dataset.src; store.set("source", state.source);
+  showTafsir();
+});
+$("follow").checked = state.follow;
+$("follow").onchange = () => { state.follow = $("follow").checked; store.set("follow", state.follow); };
+$("show-arabic").checked = state.showArabic;
+$("show-arabic").onchange = () => { state.showArabic = $("show-arabic").checked; store.set("showArabic", state.showArabic); showTafsir(); };
+
+function openSheet() { $("tafsir").classList.add("is-open"); }
+// Desktop: show or hide the tafsir column (remembered). Phone: open or close the tafsir sheet.
+function setTafsirShown(on) {
+  document.body.classList.toggle("no-tafsir", !on);
+  $("open-tafsir").setAttribute("aria-pressed", String(on));
+  $("open-tafsir").textContent = on ? "Hide tafsir" : "Show tafsir";
+  store.set("tafsirShown", on);
+  if (on) showTafsir();
+}
+$("open-tafsir").onclick = () => {
+  if (matchMedia("(max-width: 900px)").matches) $("tafsir").classList.toggle("is-open");
+  else setTafsirShown(document.body.classList.contains("no-tafsir"));
+};
+if (!matchMedia("(max-width: 900px)").matches) {
+  const shown = store.get("tafsirShown", true);
+  document.body.classList.toggle("no-tafsir", !shown);
+  $("open-tafsir").setAttribute("aria-pressed", String(shown));
+  $("open-tafsir").textContent = shown ? "Hide tafsir" : "Show tafsir";
+}
+$("tafsir-close").onclick = () => {
+  if (matchMedia("(max-width: 900px)").matches) $("tafsir").classList.remove("is-open");
+  else setTafsirShown(false);
+};
+
+// Line the tafsir up with its ayah: a spacer above the tafsir (tabs, options and text) as tall
+// as the ayah's distance from the top of the column, so it all starts level with the ayah.
+// Desktop only; on phones the tafsir is a sheet.
+function alignTafsir() {
+  const spacer = $("t-spacer");
+  const card = $("a" + state.selected);
+  if (!card || matchMedia("(max-width: 900px)").matches) { spacer.style.height = "0"; return; }
+  const body = $("tafsir-body").getBoundingClientRect();
+  const gap = card.getBoundingClientRect().top - body.top;
+  spacer.style.height = Math.round(Math.min(Math.max(gap, 0), body.height * 0.6)) + "px";
+}
+let alignRaf = 0;
+const alignSoon = () => { cancelAnimationFrame(alignRaf); alignRaf = requestAnimationFrame(alignTafsir); };
+$("ayahs").addEventListener("scroll", alignSoon, { passive: true });
+window.addEventListener("resize", alignSoon);
+
+// ── Riwayat (qira'at differences from Hafs) ──────────────────────────────
+const Q = window.QIRAAT || { riwayat: [], words: {}, details: [] };
+const QARI_NAMES = {
+  nafi: "Nafiʿ", ibnkathir: "Ibn Kathir", abuamr: "Abu ʿAmr", ibnamir: "Ibn ʿAmir", asim: "ʿAsim",
+  hamza: "Hamza", kisai: "al-Kisaʾi", abujafar: "Abu Jaʿfar", yaqub: "Yaʿqub", khalaf10: "Khalaf al-ʿAshir",
+};
+const HAFS_BIT = 1 << Q.riwayat.findIndex((r) => r.id === "hafs");
+const qColour = (qari) => `var(--q-${qari})`;
+let chosen = store.get("riwayat", ["warsh"]);
+const chosenMask = () => Q.riwayat.reduce((m, r, i) => (chosen.includes(r.id) ? m | (1 << i) : m), 0);
+
+function ayahWords(v) {
+  const diffs = new Map((Q.words[v.verse_key] || []).map(([pos, mask, d]) => [pos, [mask, d]]));
+  let pos = 0;
+  return (v.words || []).map((w) => {
+    if (w.char_type_name !== "word") return `<span class="end">${w.text_uthmani}</span>`;
+    const d = diffs.get(pos);
+    const html = d
+      ? `<span class="w" data-k="${v.verse_key}" data-p="${pos}" data-m="${d[0]}" data-d="${d[1]}">${w.text_uthmani}</span>`
+      : `<span class="w">${w.text_uthmani}</span>`;
+    pos++;
+    return html;
+  }).join(" ") || v.text_uthmani;
+}
+
+// a dotted underline, in the text's own colour, under every word a chosen riwaya reads differently
+function paintQiraat() {
+  const sel = chosenMask();
+  document.querySelectorAll(".w[data-m]").forEach((el) => el.classList.toggle("has-q", !!(+el.dataset.m & sel)));
+  renderLegend();
+}
+
+function renderLegend() {
+  const picked = Q.riwayat.filter((r) => chosen.includes(r.id));
+  const qurra = [...new Set(picked.map((r) => r.qari))];
+  $("riwayat-dots").innerHTML = qurra.slice(0, 5).map((q) => `<i style="background:${qColour(q)}"></i>`).join("");
+  $("legend").innerHTML = picked.length
+    ? `<span>Words with a dotted underline are read differently from Hafs by</span>` +
+      picked.map((r) => `<span class="key"><i style="background:${qColour(r.qari)}"></i>${r.name}</span>`).join("") +
+      `<span>· tap a word for details</span>`
+    : `<span>Pick riwayat to compare with Hafs (what Sheikh al-Qarafi recites).</span>`;
+}
+
+let openPanel = null;
+function closePanel() { openPanel?.remove(); openPanel = null; }
+function showPanel(html, anchor) {
+  closePanel();
+  const el = document.createElement("div");
+  el.className = "panel";
+  el.setAttribute("role", "dialog");
+  el.innerHTML = `<button class="x" aria-label="Close">×</button>` + html;
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  // below the word if it fits above the player, else above it; always on screen
+  const bottomLimit = vh - $("player").offsetHeight - 8;
+  let top = r.bottom + 8;
+  if (top + h > bottomLimit) top = r.top - h - 8;
+  top = Math.min(Math.max(12, top), Math.max(12, bottomLimit - h));
+  el.style.top = top + "px";
+  el.style.left = Math.min(Math.max(16, r.left + r.width / 2 - w / 2), vw - w - 16) + "px";
+  el.querySelector(".x").onclick = closePanel;
+  openPanel = el;
+  return el;
+}
+document.addEventListener("click", (e) => {
+  if (openPanel && !openPanel.contains(e.target) && !e.target.closest("#riwayat-btn, #repeat, [data-act=repeat], .w.has-q")) closePanel();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
+
+$("riwayat-btn").onclick = (e) => {
+  if (openPanel?.dataset.kind === "picker") { closePanel(); return; }
+  const byQari = {};
+  Q.riwayat.forEach((r) => (byQari[r.qari] ??= []).push(r));
+  const presets = [["Warsh", ["warsh"]], ["Qalun & Warsh", ["qalun", "warsh"]], ["Shuʿba", ["shuba"]],
+    ["al-Duri & al-Susi", ["duri_a", "susi"]], ["All 19", Q.riwayat.filter((r) => r.id !== "hafs").map((r) => r.id)], ["None", []]];
+  const el = showPanel(`
+    <h3>Compare riwayat</h3>
+    <p class="sub">Sheikh al-Qarafi recites Hafs ʿan ʿAsim. Words the riwayat you tick read differently get a dotted underline. Tap one to see who reads it which way.</p>
+    <div class="rw-presets">${presets.map(([n], i) => `<button class="chip" data-preset="${i}">${n}</button>`).join("")}</div>
+    <div class="rw-grid">${Object.entries(byQari).map(([q, rs]) => `
+      <div class="rw-qari"><i class="rw-dot" style="background:${qColour(q)}"></i>${QARI_NAMES[q]}</div>
+      ${rs.map((r) => r.id === "hafs"
+        ? `<span class="rw-opt is-hafs">Hafs · recited here</span>`
+        : `<label class="rw-opt"><input type="checkbox" id="rw-${r.id}" value="${r.id}" ${chosen.includes(r.id) ? "checked" : ""}>${r.name}</label>`).join("")}`).join("")}
+    </div>`, e.currentTarget);
+  el.dataset.kind = "picker";
+  const sync = () => { store.set("riwayat", chosen); paintQiraat(); };
+  el.addEventListener("change", (ev) => {
+    if (!ev.target.matches("input")) return;
+    chosen = [...el.querySelectorAll("input:checked")].map((i) => i.value);
+    sync();
+  });
+  el.querySelectorAll("[data-preset]").forEach((b) => b.onclick = () => {
+    chosen = presets[+b.dataset.preset][1].slice();
+    el.querySelectorAll("input").forEach((i) => { i.checked = chosen.includes(i.value); });
+    sync();
+  });
+};
+
+function namesFor(mask) {
+  return Q.riwayat.filter((r, i) => mask >> i & 1).map((r) => r.id === "hafs"
+    ? `<span class="is-hafs"><i class="rw-dot" style="background:${qColour(r.qari)}"></i>Hafs (recited here)</span>`
+    : `<span><i class="rw-dot" style="background:${qColour(r.qari)}"></i>${r.name}</span>`).join("");
+}
+
+$("ayahs").addEventListener("click", (e) => {
+  const w = e.target.closest(".w.has-q");
+  if (!w) return;
+  e.stopPropagation();
+  const [main, wasl] = Q.details[+w.dataset.d];
+  const section = (title, groups) => groups.length ? `<div class="q-sec">${title}</div>` + groups.map(([mask, desc]) => `
+      <div class="q-group${mask & HAFS_BIT ? " is-hafs-group" : ""}">
+        <div class="q-who">${namesFor(mask)}</div>
+        <p class="q-desc" lang="ar">${esc(desc)}</p>
+        <p class="q-en" hidden></p>
+      </div>`).join("") : "";
+  const el = showPanel(`
+    <h3>${esc(w.dataset.k)} · word ${+w.dataset.p + 1}</h3>
+    <div class="q-word" lang="ar">${w.textContent}</div>
+    ${section("Reading", main)}${section("When joined to the next word", wasl)}
+    <div class="rw-presets" style="margin:12px 0 0">
+      <a class="chip" href="https://quran.com/${w.dataset.k}/qiraat" target="_blank" rel="noopener">Explained in English on Quran.com ↗</a>
+      <button class="chip" id="q-translate">Machine-translate</button>
+    </div>`, w);
+  el.dataset.kind = "word";
+  el.querySelector("#q-translate").onclick = async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true; btn.textContent = "Translating…";
+    const descs = [...el.querySelectorAll(".q-desc")];
+    try {
+      const english = await translateBatch(descs.map((d) => d.textContent));
+      descs.forEach((d, i) => {
+        const en = d.nextElementSibling;
+        en.textContent = english.length === descs.length ? english[i] : (i ? "" : english.join(" "));
+        en.hidden = !en.textContent;
+      });
+      btn.remove();
+    } catch (err) {
+      btn.disabled = false; btn.textContent = "Couldn't translate. Try again";
+    }
+  };
+}, true);
+
+// ── Mushaf page view ─────────────────────────────────────────────────────
+// One page of the 604-page Madani mushaf at a time, line for line, drawn with the King Fahd
+// Complex page fonts (one font per page, each word a glyph) that Quran.com serves.
+const mushaf = { page: 0, autoPage: 0, token: 0, data: new Map(), fonts: new Map() };
+const FONT_URLS = (p) => [
+  `https://verses.quran.foundation/fonts/quran/hafs/v1/woff2/p${p}.woff2`,
+  `https://quran.com/fonts/quran/hafs/v1/woff2/p${p}.woff2`,
+];
+const arNum = (n) => n.toLocaleString("ar-EG", { useGrouping: false });
+const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
+
+function loadPage(p) {
+  if (!mushaf.data.has(p)) {
+    const req = getJSON(`${API}/verses/by_page/${p}?words=true&word_fields=code_v1,text_uthmani,line_number&translations=${TRANSLATION_ID}&per_page=50`)
+      .then((d) => d.verses);
+    req.catch(() => mushaf.data.delete(p));
+    mushaf.data.set(p, req);
+  }
+  return mushaf.data.get(p);
+}
+function pageFont(p) {
+  if (!mushaf.fonts.has(p)) {
+    const src = FONT_URLS(p).map((u) => `url(${u}) format("woff2")`).join(", ");
+    const f = new FontFace(`qcf-p${p}`, src, { display: "block" });
+    mushaf.fonts.set(p, f.load().then((ff) => { document.fonts.add(ff); return true; }).catch(() => false));
+  }
+  return mushaf.fonts.get(p);
+}
+
+function pageHTML(p, verses, glyphs) {
+  const lines = new Map();
+  for (const v of verses) for (const w of v.words) {
+    if (!lines.has(w.line_number)) lines.set(w.line_number, []);
+    const text = glyphs ? w.code_v1 : w.char_type_name === "end" ? `﴿${w.text_uthmani}﴾` : w.text_uthmani;
+    lines.get(w.line_number).push(`<span class="mw" data-v="${v.verse_key}">${text}</span>`);
+  }
+  const chapterName = (id) => state.chapters.find((c) => c.id === id)?.name_arabic || "";
+  const surahOf = (key) => +key.split(":")[0];
+  const firstKey = (line) => lines.get(line)[0].match(/data-v="([^"]+)"/)[1];
+  const max = p <= 2 ? 8 : 15;
+  const rows = [];
+  for (let n = 1; n <= max; n++) {
+    if (lines.has(n)) {
+      const cls = p <= 2 ? "m-line center" : glyphs ? "m-line" : "m-line fallback";
+      rows.push(`<div class="${cls}"${glyphs ? ` style="font-family:'qcf-p${p}'"` : ""}>${lines.get(n).join("")}</div>`);
+      continue;
+    }
+    // a run of empty lines holds the next surah's title and, for most surahs, the basmala
+    let end = n; while (end + 1 <= max && !lines.has(end + 1)) end++;
+    const next = end + 1 <= max ? firstKey(end + 1) : null;
+    const surah = next && next.endsWith(":1") ? surahOf(next) : surahOf(verses[verses.length - 1].verse_key) + 1;
+    const needsBasmala = surah !== 1 && surah !== 9;
+    const run = end - n + 1;
+    // a single empty line just before verse 1 is the basmala when the title was on the previous page
+    const deco = run === 1 && next && needsBasmala ? ["basmala"] : needsBasmala ? ["title", "basmala"] : ["title"];
+    for (let k = 0; k < run; k++) {
+      const d = deco[k];
+      if (d === "title") rows.push(`<div class="m-line"><div class="m-surah">سُورَةُ ${chapterName(surah)}</div></div>`);
+      else if (d === "basmala") rows.push(`<div class="m-line m-basmala">${BASMALA}</div>`);
+      else rows.push(`<div class="m-line"></div>`);
+    }
+    n = end;
+  }
+  if (state.mushafTrans) {
+    const en = (id) => state.chapters.find((c) => c.id === id);
+    rows.length = 0;
+    rows.push(`<div class="m-trans" lang="en">` + verses.map((v) => {
+      const [s, a] = v.verse_key.split(":").map(Number);
+      const c = en(s);
+      const head = a === 1 && c ? `<div class="mt-surah">${c.name_simple} · ${esc(c.translated_name.name)}</div>` : "";
+      const text = v.translations?.[0] ? esc(cleanTranslation(v.translations[0].text)) : "";
+      return `${head}<p class="mw" data-v="${v.verse_key}"><span class="mt-num">${v.verse_key}</span>${text}</p>`;
+    }).join("") + `</div>`);
+  }
+  const names = [...new Set(verses.map((v) => surahOf(v.verse_key)))].map(chapterName).join(" · ");
+  const juz = verses[0]?.juz_number;
+  const options = Array.from({ length: 604 }, (_, i) => `<option value="${i + 1}"${i + 1 === p ? " selected" : ""}>${i + 1}</option>`).join("");
+  return `
+    <div class="mushaf-wrap">
+      <div class="mushaf${state.mushafTrans ? " is-trans" : ""}" lang="ar">
+        <div class="m-head"><span>${names}</span><span>الجزء ${arNum(juz)}</span></div>
+        ${rows.join("")}
+        <div class="m-foot">${arNum(p)}</div>
+      </div>
+      <nav class="m-nav" aria-label="Mushaf pages">
+        <button class="chip" data-page="${p + 1}" ${p >= 604 ? "disabled" : ""}>← Next page</button>
+        <label class="field">Page <select id="m-page" aria-label="Go to page">${options}</select> of 604</label>
+        <button class="chip" data-page="${p - 1}" ${p <= 1 ? "disabled" : ""}>Previous page →</button>
+      </nav>
+      ${glyphs || state.mushafTrans ? "" : `<p class="empty">The mushaf page font didn't load, so this page is set in a regular Uthmani font.</p>`}
+    </div>`;
+}
+
+async function showPage(p) {
+  p = Math.max(1, Math.min(604, p | 0));
+  mushaf.page = p;
+  const token = ++mushaf.token;
+  if (!$("ayahs").querySelector(".mushaf")) $("ayahs").innerHTML = `<div class="loading">Loading page ${p}…</div>`;
+  let verses, glyphs;
+  try { [verses, glyphs] = await Promise.all([loadPage(p), pageFont(p)]); }
+  catch (e) {
+    if (token === mushaf.token) $("ayahs").innerHTML = `<div class="empty">Couldn't load page ${p} (${esc(e.message)}). Check your internet connection.</div>`;
+    return;
+  }
+  if (token !== mushaf.token || state.view !== "mushaf") return;
+  $("ayahs").innerHTML = pageHTML(p, verses, glyphs);
+  $("ayahs").scrollTop = 0;
+  markMushaf();
+  for (const q of [p + 1, p - 1]) if (q >= 1 && q <= 604) { loadPage(q).catch(() => {}); pageFont(q); }
+}
+$("ayahs").addEventListener("change", (e) => { if (e.target.id === "m-page") showPage(+e.target.value); });
+
+function markMushaf() {
+  if (state.view !== "mushaf") return;
+  document.querySelectorAll(".mw.is-active, .mw.is-selected, .mw.in-repeat")
+    .forEach((el) => el.classList.remove("is-active", "is-selected", "in-repeat"));
+  const key = (i) => state.verses[i]?.verse_key;
+  const mark = (k, cls) => k && document.querySelectorAll(`.mw[data-v="${k}"]`).forEach((el) => el.classList.add(cls));
+  const rp = state.repeat;
+  if (rp) for (let i = rp.from; i <= rp.to; i++) mark(key(i), "in-repeat");
+  if (state.selected !== state.current) mark(key(state.selected), "is-selected");
+  mark(key(state.current), "is-active");
+}
+
+// the page the reader should be on: where the ayah being recited (or the selected one) is,
+// and for an ayah that runs over a page turn, how far through it the recitation has got
+function targetPage() {
+  const i = state.current >= 0 ? state.current : state.selected;
+  const v = state.verses[i];
+  if (!v) return 0;
+  const words = (v.words || []).filter((w) => w.page_number);
+  if (!words.length) return v.page_number;
+  const first = words[0].page_number, last = words[words.length - 1].page_number;
+  const tm = timings(state.surah);
+  if (first === last || i !== state.current || audio.paused || !tm) return first;
+  const start = tm.starts[i], end = ayahEnd(i, tm);
+  const frac = Math.min(Math.max((audio.currentTime - start) / Math.max(end - start, 0.1), 0), 0.999);
+  return words[Math.floor(frac * words.length)].page_number;
+}
+function followPage() {
+  const p = targetPage();
+  if (!p || p === mushaf.autoPage) return;
+  mushaf.autoPage = p;
+  if (p !== mushaf.page) showPage(p);
+}
+
+function setView(view) {
+  state.view = view;
+  store.set("view", view);
+  document.body.classList.toggle("is-mushaf", view === "mushaf");
+  $("view-btn").textContent = view === "mushaf" ? "Ayah list" : "Mushaf page";
+  if (!state.verses.length) return;
+  mushaf.token++; // drop any page still loading
+  if (view === "list") { renderSurah(); scrollToAyah(state.current >= 0 ? state.current : state.selected, true); }
+  else { mushaf.page = 0; renderSurah(); }
+  alignTafsir();
+}
+function setMushafTrans(on) {
+  state.mushafTrans = on;
+  store.set("mushafTrans", on);
+  $("trans-btn").setAttribute("aria-pressed", String(on));
+  $("trans-btn").textContent = on ? "Arabic mushaf" : "Translation only";
+  $("trans-btn").title = on ? "Back to the Arabic mushaf page" : "Show this mushaf page as English translation only";
+  if (state.view === "mushaf" && mushaf.page) showPage(mushaf.page);
+}
+$("trans-btn").onclick = () => setMushafTrans(!state.mushafTrans);
+setMushafTrans(state.mushafTrans);
+$("view-btn").onclick = () => setView(state.view === "mushaf" ? "list" : "mushaf");
+setView(state.view);
+
+// ── Start ────────────────────────────────────────────────────────────────
+(async function start() {
+  try {
+    await loadChapters();
+  } catch (e) {
+    $("ayahs").innerHTML = `<div class="empty">Couldn't reach Quran.com (${esc(e.message)}). This app needs an internet connection. Reload the page once you're online.</div>`;
+    return;
+  }
+  await openSurah(state.surah, { ayah: state.selected });
+})();
+</script>
+</body>
+</html>
