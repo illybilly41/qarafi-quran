@@ -6,7 +6,7 @@ Listen to Sheikh Abdullah Al-Qarafi ayah by ayah, with the Arabic, the Saheeh In
 
 Double-click `app/index.html`, or use the hosted copy on GitHub Pages. It needs an internet connection.
 
-- **Long madd / Short madd** switches between the Sheikh's two recordings: mp3quran.net (all 114 surahs) and way2quran.com (60 surahs). Which one is slower changes from surah to surah, so **Long madd** plays whichever recording of that surah is longer and **Short madd** the shorter. Where only one recording exists, the switch is greyed out. Switching keeps your place in the surah.
+- **Long madd / Short madd** switches between the Sheikh's two recordings: mp3quran.net (all 114 surahs) and way2quran.com (59 surahs; its Maryam stops at ayah 64, so it is left out). Which one is slower changes from surah to surah, so **Long madd** plays whichever recording of that surah is longer and **Short madd** the shorter. Where only one recording exists, the switch is greyed out. Switching keeps your place in the surah.
 - When a surah ends, the next one starts by itself, including on a phone with the screen off. The lock screen shows the surah, and its next/previous buttons change surah.
 - **Swipe** the mushaf page right for the next page and left for the previous one.
 - **Tap an ayah** to play from it. **Space** plays and pauses, and the **arrow keys** move between ayahs.
