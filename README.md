@@ -6,6 +6,9 @@ Listen to Sheikh Abdullah Al-Qarafi ayah by ayah, with the Arabic, the Saheeh In
 
 Double-click `app/index.html`, or use the hosted copy on GitHub Pages. It needs an internet connection.
 
+- **Long madd / Short madd** switches between the Sheikh's two recordings: mp3quran.net (all 114 surahs) and way2quran.com (60 surahs). Which one is slower changes from surah to surah, so **Long madd** plays whichever recording of that surah is longer and **Short madd** the shorter. Where only one recording exists, the switch is greyed out. Switching keeps your place in the surah.
+- When a surah ends, the next one starts by itself, including on a phone with the screen off. The lock screen shows the surah, and its next/previous buttons change surah.
+- **Swipe** the mushaf page right for the next page and left for the previous one.
 - **Tap an ayah** to play from it. **Space** plays and pauses, and the **arrow keys** move between ayahs.
 - **Repeat this ayah** (the player button marked 1, **Repeat this ayah** on an ayah, or the **R** key) loops one ayah until you tap it again.
 - **Repeat** (in the player, or **Repeat range…** on an ayah) loops a range of ayahs a set number of times, or until you stop it, then carries on.
@@ -19,7 +22,7 @@ Double-click `app/index.html`, or use the hosted copy on GitHub Pages. It needs 
 
 | What | Source |
 |---|---|
-| Recitation | mp3quran.net, Abdullah Al-Qarafi, Hafs ʿan ʿĀṣim (one file per surah) |
+| Recitation | mp3quran.net and way2quran.com, Abdullah Al-Qarafi, Hafs ʿan ʿĀṣim (one file per surah) |
 | Arabic text, English translation | Quran.com API (Uthmani script, Saheeh International) |
 | Ibn Kathir | Quran.com API, the English abridgement |
 | al-Qurtubi, al-Tabari | Quran.com API in Arabic, translated by Google Translate when you open them |
@@ -40,6 +43,8 @@ uv run --with numpy python tools/fetch_refs.py 123,54,31,92,30,86 data/refs
 uv run --with numpy python tools/align.py https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/ data/qarafi-timings.json
 python3 tools/export_timings.py
 ```
+
+The way2quran recording's timings come from the same tools, written to `data/long-timings-asr.json` (Whisper) and `data/long-timings.json` (pauses). `data/durations.json` holds each surah's length in both recordings. `export_timings.py` writes them all to `app/timings-w2.js`.
 
 To rebuild the qira'at data (it downloads the 214 MB Tafsir Center database once):
 

@@ -3,3 +3,4 @@ __pycache__/
 *.log
 data/cache/
 index.backup-*.html
+data/asr/**/*.mp3

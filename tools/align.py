@@ -246,7 +246,8 @@ def main(argv):
     refs = load_refs()
     result = json.loads(out.read_text()) if out.exists() else {}
     if "_intro" not in result:
-        result["_intro"] = typical_intro(folder, PROBE, refs)
+        # only probe surahs this recording has (a partial set may lack some)
+        result["_intro"] = typical_intro(folder, [p for p in PROBE if p in surahs] or PROBE, refs)
         print(f"typical intro {result['_intro']:.1f}s", flush=True)
     for s in surahs:
         if str(s) in result:
